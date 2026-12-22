@@ -4984,6 +4984,51 @@ export type Database = {
         }
         Relationships: []
       }
+      storefront_activity_pulses: {
+        Row: {
+          brand: string | null
+          channel_label: string
+          created_at: string
+          discount_pct: number | null
+          event_type: string
+          expires_at: string
+          id: string
+          idempotency_key: string
+          price_krw: number | null
+          product_id: string | null
+          thumbnail_url: string | null
+          title: string
+        }
+        Insert: {
+          brand?: string | null
+          channel_label: string
+          created_at?: string
+          discount_pct?: number | null
+          event_type: string
+          expires_at?: string
+          id?: string
+          idempotency_key: string
+          price_krw?: number | null
+          product_id?: string | null
+          thumbnail_url?: string | null
+          title: string
+        }
+        Update: {
+          brand?: string | null
+          channel_label?: string
+          created_at?: string
+          discount_pct?: number | null
+          event_type?: string
+          expires_at?: string
+          id?: string
+          idempotency_key?: string
+          price_krw?: number | null
+          product_id?: string | null
+          thumbnail_url?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
       store_daily_usage: {
         Row: {
           ai_request_count: number

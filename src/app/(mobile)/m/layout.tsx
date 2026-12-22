@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { MobileSiteLayout } from "@/components/mobile/MobileSiteLayout";
 import { LivePulseBar } from "@/components/pulse/LivePulseBar";
+import { LivePulseToast } from "@/components/pulse/LivePulseToast";
 import { MOBILE_SITE_ENABLED } from "@/lib/featureFlags";
 
 export const metadata: Metadata = {
@@ -15,6 +16,7 @@ export default function MobileLayout({ children }: Readonly<{ children: React.Re
     <MobileSiteLayout>
       <LivePulseBar />
       {children}
+      <LivePulseToast />
     </MobileSiteLayout>
   );
 }

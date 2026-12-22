@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { MobileSiteLayout } from "@/components/mobile/MobileSiteLayout";
+import { LivePulseBar } from "@/components/pulse/LivePulseBar";
 import { MOBILE_SITE_ENABLED } from "@/lib/featureFlags";
 
 export const metadata: Metadata = {
@@ -10,5 +11,10 @@ export const metadata: Metadata = {
 
 export default function MobileLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   if (!MOBILE_SITE_ENABLED) notFound();
-  return <MobileSiteLayout>{children}</MobileSiteLayout>;
+  return (
+    <MobileSiteLayout>
+      <LivePulseBar />
+      {children}
+    </MobileSiteLayout>
+  );
 }

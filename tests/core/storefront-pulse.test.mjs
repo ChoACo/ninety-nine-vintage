@@ -9,8 +9,12 @@ const migrationPath = path.resolve(
   'supabase/migrations/20261222000001_storefront_activity_pulses.sql',
 );
 const componentPath = path.resolve('src/components/pulse/LivePulseBar.tsx');
+const internalRoutePath = path.resolve('src/app/api/internal/os-pulse/route.ts');
+const publicRoutePath = path.resolve('src/app/api/site/pulse/route.ts');
+const pcLayoutPath = path.resolve('src/app/(shop)/layout.tsx');
+const mobileLayoutPath = path.resolve('src/app/(mobile)/m/layout.tsx');
 
-test('Breathing Storefront migration, contract, and LivePulseBar exist with required guards', () => {
+test('Breathing Storefront migration, contract, API routes, and UI mount exist with required guards', () => {
   const sql = fs.readFileSync(migrationPath, 'utf8');
   assert.match(sql, /storefront_activity_pulses/);
   assert.match(sql, /idempotency_key TEXT NOT NULL UNIQUE/);
@@ -21,9 +25,21 @@ test('Breathing Storefront migration, contract, and LivePulseBar exist with requ
   assert.match(contract, /당일발송/);
   assert.match(contract, /CROSS_CHANNEL_SOLD/);
 
+  const internalRoute = fs.readFileSync(internalRoutePath, 'utf8');
+  assert.match(internalRoute, /OS_PULSE_HMAC_SECRET/);
+  assert.match(internalRoute, /verifyPulseSignature/);
+  assert.match(internalRoute, /onConflict:\s*"idempotency_key"/);
+
+  const publicRoute = fs.readFileSync(publicRoutePath, 'utf8');
+  assert.match(publicRoute, /stale-while-revalidate/);
+  assert.match(publicRoute, /Fail-open/i);
+
   const ui = fs.readFileSync(componentPath, 'utf8');
   assert.match(ui, /\/api\/site\/pulse/);
   assert.match(ui, /Fail-open/i);
+
+  assert.match(fs.readFileSync(pcLayoutPath, 'utf8'), /LivePulseBar/);
+  assert.match(fs.readFileSync(mobileLayoutPath, 'utf8'), /LivePulseBar/);
 });
 
 test('HMAC-SHA256 pulse signature matches os-server pulse_emitter contract', () => {

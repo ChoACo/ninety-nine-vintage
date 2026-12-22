@@ -1,56 +1,63 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import type { PublicPulseItem } from './LivePulseBar';
+import { useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import { usePulseFeed } from "./PulseFeedProvider";
 
-interface PulseFeedResponse {
-  ok: boolean;
-  items: PublicPulseItem[];
-}
+const SUPPRESSED_PREFIXES = [
+  "/checkout",
+  "/cart",
+  "/orders",
+  "/account",
+  "/m/checkout",
+  "/m/cart",
+  "/m/orders",
+  "/m/account",
+];
+
+const DISMISS_STORAGE_KEY = "nn_pulse_toast_dismissed";
 
 export function LivePulseToast() {
-  const [items, setItems] = useState<PublicPulseItem[]>([]);
+  const pathname = usePathname() ?? "";
+  const { items: allItems } = usePulseFeed();
   const [visibleIndex, setVisibleIndex] = useState(0);
   const [shown, setShown] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissed, setDismissed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.sessionStorage.getItem(DISMISS_STORAGE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const isSuppressedPath = SUPPRESSED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+
+  const items = useMemo(
+    () =>
+      allItems.filter(
+        (it) =>
+          it.event_type === "CROSS_CHANNEL_SOLD" ||
+          it.event_type === "PRICE_DROP" ||
+          it.event_type === "NEW_DROP_BATCH",
+      ),
+    [allItems],
+  );
 
   useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const res = await fetch('/api/site/pulse', { cache: 'no-store' });
-        if (!res.ok) return;
-        const data = (await res.json()) as PulseFeedResponse;
-        if (!active || !data.ok || !Array.isArray(data.items)) return;
-        const notable = data.items.filter(
-          (it) =>
-            it.event_type === 'CROSS_CHANNEL_SOLD' ||
-            it.event_type === 'PRICE_DROP' ||
-            it.event_type === 'NEW_DROP_BATCH',
-        );
-        if (notable.length > 0) {
-          setItems(notable);
-          setShown(true);
-        }
-      } catch {
-        // Fail-open: never disturb storefront browsing
-      }
-    };
-    const initial = setTimeout(() => void load(), 3_500);
-    return () => {
-      active = false;
-      clearTimeout(initial);
-    };
-  }, []);
+    if (dismissed || isSuppressedPath || items.length === 0) return;
+    const initial = setTimeout(() => setShown(true), 3_500);
+    return () => clearTimeout(initial);
+  }, [dismissed, isSuppressedPath, items.length]);
 
   useEffect(() => {
-    if (dismissed || items.length === 0) return;
+    if (dismissed || isSuppressedPath || items.length === 0) return;
     const cycle = setInterval(() => {
       setShown(true);
       setVisibleIndex((prev) => (prev + 1) % items.length);
     }, 35_000);
     return () => clearInterval(cycle);
-  }, [dismissed, items.length]);
+  }, [dismissed, isSuppressedPath, items.length]);
 
   useEffect(() => {
     if (!shown) return;
@@ -58,7 +65,17 @@ export function LivePulseToast() {
     return () => clearTimeout(hideTimer);
   }, [shown, visibleIndex]);
 
-  if (dismissed || !shown || items.length === 0) return null;
+  const handleDismiss = () => {
+    setDismissed(true);
+    setShown(false);
+    try {
+      window.sessionStorage.setItem(DISMISS_STORAGE_KEY, "1");
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  if (dismissed || isSuppressedPath || !shown || items.length === 0) return null;
   const item = items[visibleIndex % items.length];
 
   return (
@@ -82,7 +99,7 @@ export function LivePulseToast() {
         </div>
         <button
           type="button"
-          onClick={() => setDismissed(true)}
+          onClick={handleDismiss}
           aria-label="알림 숨기기"
           className="shrink-0 text-neutral-400 hover:text-white"
         >

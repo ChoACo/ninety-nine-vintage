@@ -1,34 +1,11 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import type { PublicPulseItem } from './LivePulseBar';
-
-interface PulseFeedResponse {
-  ok: boolean;
-  items: PublicPulseItem[];
-}
+import Link from "next/link";
+import { usePulseFeed } from "./PulseFeedProvider";
 
 export function PriceDropStrip() {
-  const [drops, setDrops] = useState<PublicPulseItem[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const res = await fetch('/api/site/pulse', { cache: 'no-store' });
-        if (!res.ok) return;
-        const data = (await res.json()) as PulseFeedResponse;
-        if (!active || !data.ok || !Array.isArray(data.items)) return;
-        setDrops(data.items.filter((it) => it.event_type === 'PRICE_DROP').slice(0, 6));
-      } catch {
-        // Fail-open
-      }
-    };
-    void load();
-    return () => {
-      active = false;
-    };
-  }, []);
+  const { items } = usePulseFeed();
+  const drops = items.filter((it) => it.event_type === "PRICE_DROP").slice(0, 6);
 
   if (drops.length === 0) return null;
 
@@ -44,58 +21,54 @@ export function PriceDropStrip() {
         <span className="text-[11px] text-neutral-500">실시간 업데이트</span>
       </div>
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {drops.map((item) => (
-          <div
-            key={item.id}
-            className="min-w-[180px] shrink-0 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs"
-          >
-            <div className="flex items-center justify-between gap-1">
-              <span className="truncate font-medium text-neutral-900">
-                {item.brand || item.channel_label}
-              </span>
-              {item.discount_pct ? (
-                <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
-                  -{item.discount_pct}%
+        {drops.map((item) => {
+          const cardContent = (
+            <>
+              <div className="flex items-center justify-between gap-1">
+                <span className="truncate font-medium text-neutral-900">
+                  {item.brand || item.channel_label}
                 </span>
+                {item.discount_pct ? (
+                  <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
+                    -{item.discount_pct}%
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-1 truncate text-neutral-700">{item.title}</p>
+              {typeof item.price_krw === "number" && item.price_krw > 0 ? (
+                <p className="mt-1 font-semibold text-neutral-950">
+                  {item.price_krw.toLocaleString("ko-KR")}원
+                </p>
               ) : null}
+            </>
+          );
+          return item.product_id ? (
+            <Link
+              key={item.id}
+              href={`/shop/${item.product_id}`}
+              className="min-w-[180px] shrink-0 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs transition hover:border-neutral-400"
+            >
+              {cardContent}
+            </Link>
+          ) : (
+            <div
+              key={item.id}
+              className="min-w-[180px] shrink-0 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs"
+            >
+              {cardContent}
             </div>
-            <p className="mt-1 truncate text-neutral-700">{item.title}</p>
-            {typeof item.price_krw === 'number' && item.price_krw > 0 ? (
-              <p className="mt-1 font-semibold text-neutral-950">
-                {item.price_krw.toLocaleString('ko-KR')}원
-              </p>
-            ) : null}
-          </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );
 }
 
 export function WarehouseDispatchCard() {
-  const [dispatch, setDispatch] = useState<PublicPulseItem | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const res = await fetch('/api/site/pulse', { cache: 'no-store' });
-        if (!res.ok) return;
-        const data = (await res.json()) as PulseFeedResponse;
-        if (!active || !data.ok || !Array.isArray(data.items)) return;
-        const latest = data.items.find(
-          (it) => it.event_type === 'WAREHOUSE_DISPATCH' || it.event_type === 'NEW_DROP_BATCH',
-        );
-        if (latest) setDispatch(latest);
-      } catch {
-        // Fail-open
-      }
-    };
-    void load();
-    return () => {
-      active = false;
-    };
-  }, []);
+  const { items } = usePulseFeed();
+  const dispatch = items.find(
+    (it) => it.event_type === "WAREHOUSE_DISPATCH" || it.event_type === "NEW_DROP_BATCH",
+  );
 
   if (!dispatch) return null;
 

@@ -1,5 +1,8 @@
 import type { MetadataRoute } from "next";
+import { fetchPublishedProducts } from "@/services/products";
 import { fetchSoldArchivePage, fetchSoldBrands } from "@/services/sold";
+
+export const revalidate = 3600;
 
 const SITE_URL = "https://www.ninety-nine-vintage.store";
 
@@ -26,8 +29,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/sold`, changeFrequency: "daily", priority: 0.8 },
   ];
   try {
-    const [products, brands] = await Promise.all([fetchAllSoldProducts(), fetchSoldBrands()]);
-    return [...staticEntries, ...brands.map((brand) => ({ url: `${SITE_URL}/sold/brand/${encodeURIComponent(brand.brand_slug)}`, changeFrequency: "weekly" as const, priority: 0.7 })), ...products.map((product) => ({ url: `${SITE_URL}/sold/${product.product_id}`, lastModified: new Date(product.sold_at), changeFrequency: "never" as const, priority: 0.6 }))];
+    const [activeProducts, products, brands] = await Promise.all([
+      fetchPublishedProducts({ limit: 500 }).catch(() => []),
+      fetchAllSoldProducts(),
+      fetchSoldBrands(),
+    ]);
+    return [
+      ...staticEntries,
+      ...activeProducts.map((p) => ({
+        url: `${SITE_URL}/auction/${p.id}`,
+        lastModified: new Date(p.updatedAt),
+        changeFrequency: "hourly" as const,
+        priority: 0.85,
+      })),
+      ...brands.map((brand) => ({
+        url: `${SITE_URL}/sold/brand/${encodeURIComponent(brand.brand_slug)}`,
+        changeFrequency: "weekly" as const,
+        priority: 0.7,
+      })),
+      ...products.map((product) => ({
+        url: `${SITE_URL}/sold/${product.product_id}`,
+        lastModified: new Date(product.sold_at),
+        changeFrequency: "never" as const,
+        priority: 0.6,
+      })),
+    ];
   } catch {
     return staticEntries;
   }

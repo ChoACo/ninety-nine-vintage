@@ -7,7 +7,10 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ) {
   const rawBody = await request.text();
-  const auth = verifyOsBridgeRequest(rawBody, request.headers);
+  const auth = verifyOsBridgeRequest(rawBody, request.headers, {
+    method: request.method,
+    url: request.url,
+  });
   if (!auth.ok) {
     return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
   }
@@ -28,7 +31,7 @@ export async function PATCH(
   const { admin } = createSupabaseServerClients();
   const { data: existing } = await admin
     .from("products")
-    .select("id, title, brand, sale_type, current_price, fixed_price")
+    .select("id, title, brand, sale_type, status, participant_count, current_price, fixed_price")
     .eq("id", id)
     .maybeSingle();
 
@@ -36,10 +39,17 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: "product_not_found" }, { status: 404 });
   }
 
+  if (existing.sale_type === "auction" && (existing.status !== "active" || Number(existing.participant_count ?? 0) > 0)) {
+    return NextResponse.json(
+      { ok: false, error: "auction_price_locked_with_bids_or_closed" },
+      { status: 409 },
+    );
+  }
+
   const oldPrice = Number(existing.fixed_price ?? existing.current_price ?? 0);
   const updateFields =
     existing.sale_type === "fixed"
-      ? { fixed_price: newPrice, current_price: newPrice }
+      ? { starting_price: newPrice, fixed_price: newPrice, current_price: newPrice }
       : { starting_price: newPrice, current_price: newPrice };
 
   const { error } = await admin.from("products").update(updateFields).eq("id", id);

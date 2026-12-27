@@ -4,6 +4,7 @@ import {
   ownerAccessJsonResponse,
   readSmallJsonBody,
 } from "@/lib/ownerAccess/server";
+import { enqueueAndEmitOrderWebhook } from "@/lib/os-bridge/auth";
 import {
   decryptRefundBankAccount,
   RefundEncryptionError,
@@ -323,6 +324,39 @@ export async function POST(request: Request) {
       typeof data.idempotent_replay !== "boolean"
     ) {
       return ownerAccessJsonResponse({ error: "refund_unavailable" }, 503);
+    }
+    if (!data.idempotent_replay && action === "complete" && refundKind === "item") {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data: refRow } = await (access.admin.from("manual_refunds") as any)
+          .select(
+            "id, amount, customer_inventory_items(product_id, products(id, external_sku_id, external_sku_code, stores(slug)))",
+          )
+          .eq("id", body.refundId)
+          .maybeSingle();
+        const invItem = refRow?.customer_inventory_items as Record<string, unknown> | null;
+        const prod = invItem?.products as Record<string, unknown> | null;
+        const prodId = String(invItem?.product_id ?? prod?.id ?? "");
+        if (refRow && prod && prodId) {
+          const storeObj = prod.stores as Record<string, unknown> | null;
+          const storeId = storeObj?.slug === "damine" ? "damine" : "ninety_nine";
+          await enqueueAndEmitOrderWebhook(
+            access.admin,
+            "ORDER_REFUNDED",
+            `vintage:ORDER_REFUNDED:${String(body.refundId)}`,
+            {
+              order_id: String(body.refundId),
+              product_id: prodId,
+              external_sku_id: prod.external_sku_id ?? null,
+              external_sku_code: prod.external_sku_code ?? null,
+              final_sold_price_krw: Number(refRow.amount ?? 0),
+              store_id: storeId,
+            },
+          );
+        }
+      } catch {
+        // Non-blocking OS webhook enqueue.
+      }
     }
     return ownerAccessJsonResponse({ refund: { ...data, refundKind } });
   } catch (error) {

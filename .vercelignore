@@ -3,22 +3,32 @@
 !.env.example
 *.pem
 .vscode/
+.codex/
+.wrangler/
+.openai/
+.clineignore
 AGENTS.md
-scripts/codex-router.ps1
+
+# Local docs, tests, migrations, and container compose files not needed in Vercel build.
+/docs/
+/tests/
+/supabase/
+compose*.yml
+docker-compose*.yml
 
 # Dependencies, caches, build products, and local packaging workspaces.
 node_modules/
 .pnp
 .pnp.*
 .yarn/
-.next/
-.vinext/
-.vercel/
-coverage/
-dist/
-out/
-outputs/
-work/
+/.next/
+/.vinext/
+/.vercel/
+/coverage/
+/dist/
+/out/
+/outputs/
+/work/
 *.tsbuildinfo
 npm-debug.log*
 yarn-debug.log*

@@ -77,7 +77,7 @@ test("product, login, and bid navigation support intercepted modals and direct f
   ]);
 
   assert.match(shopLayout, /children: React\.ReactNode; modal: React\.ReactNode/);
-  assert.match(shopLayout, /<PcLayout>\{children\}\{modal\}<\/PcLayout>/);
+  assert.match(shopLayout, /<PcLayout>[\s\S]*\{children\}[\s\S]*\{modal\}[\s\S]*<\/PcLayout>/);
   assert.match(defaultModal, /return null/);
   assert.match(modalShell, /backdrop-blur-md/);
   assert.match(modalShell, /aria-modal="true"/);

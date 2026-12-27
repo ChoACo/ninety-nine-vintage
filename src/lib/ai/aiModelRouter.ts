@@ -49,11 +49,12 @@ export interface RouteCompletionResult {
   fallbackReason: string | null;
 }
 
-const RETRYABLE_STATUS_CODES = new Set([401, 402, 408, 429, 500, 502, 503, 504]);
+const RETRYABLE_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504]);
+const DEFAULT_COMPLETION_TIMEOUT_MS = 15_000;
 
 export async function routeCompletion(
   params: OpenRouterCompletionRequest,
-  options: { apiKey?: string; signal?: AbortSignal } = {},
+  options: { apiKey?: string; signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<RouteCompletionResult> {
   const apiKey = options.apiKey ?? process.env.OPENROUTER_API_KEY;
   if (!apiKey) throw new Error("OPENROUTER_API_KEY가 설정되지 않았습니다.");
@@ -67,6 +68,8 @@ export async function routeCompletion(
     attempted += 1;
     attemptedModelIds.push(model);
     try {
+      const attemptSignal =
+        options.signal ?? AbortSignal.timeout(options.timeoutMs ?? DEFAULT_COMPLETION_TIMEOUT_MS);
       const response = await fetch(OR_API, {
         method: "POST",
         headers: {
@@ -74,7 +77,7 @@ export async function routeCompletion(
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ ...params, model }),
-        signal: options.signal,
+        signal: attemptSignal,
       });
 
       if (!response.ok) {
@@ -84,9 +87,11 @@ export async function routeCompletion(
           if (errorBody.error?.message) errorMessage = `${response.status} ${errorBody.error.message}`;
         } catch { /**/ }
         const statusError = new Error(`OpenRouter ${errorMessage}`);
-        if (!RETRYABLE_STATUS_CODES.has(response.status)) throw statusError;
-        lastError = statusError;
-        continue;
+        if (response.status === 400 || response.status === 404 || RETRYABLE_STATUS_CODES.has(response.status)) {
+          lastError = statusError;
+          continue;
+        }
+        throw Object.assign(statusError, { nonRetryable: true });
       }
 
       const data = await response.json() as OpenRouterCompletionResponse;
@@ -99,7 +104,8 @@ export async function routeCompletion(
         fallbackReason: lastError?.message ?? null,
       };
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") throw error;
+      if (options.signal?.aborted) throw error;
+      if (error && typeof error === "object" && "nonRetryable" in error) throw error;
       lastError = error instanceof Error ? error : new Error(String(error));
     }
   }

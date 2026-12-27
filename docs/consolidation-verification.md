@@ -1,5 +1,7 @@
 # 코드베이스·배포 통합 검증
 
+> 현행 기준 안내 (2026-12): 현재 운영 런타임은 **Next.js App Router on Vercel (`icn1`) + Supabase + Cloudflare R2**로 단일화되었습니다. 아래 내용은 2026-07-25 당시 기록입니다.
+
 검증일: 2026-07-25 (Asia/Seoul)
 
 ## 현재 운영 기준

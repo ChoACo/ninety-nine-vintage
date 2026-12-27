@@ -4,6 +4,14 @@
     {
       "path": "/api/cron/storage-lifecycle",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/auction-cascade",
+      "schedule": "10 13 * * *"
+    },
+    {
+      "path": "/api/internal/subscriptions/accrue",
+      "schedule": "0 15 * * *"
     }
   ]
 }

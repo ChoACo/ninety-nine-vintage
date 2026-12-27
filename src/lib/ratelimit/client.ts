@@ -23,7 +23,16 @@ export function useBidRateLimitCooldown() {
 
   useEffect(() => {
     if (cooldownUntil === 0) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      if (current >= cooldownUntil) {
+        setCooldownUntil(0);
+        setNow(current);
+        window.clearInterval(timer);
+        return;
+      }
+      setNow(current);
+    }, 250);
     return () => window.clearInterval(timer);
   }, [cooldownUntil]);
 

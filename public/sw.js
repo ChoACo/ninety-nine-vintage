@@ -71,7 +71,16 @@ self.addEventListener("fetch", (event) => {
       }
       return response;
     }).catch(() => null);
-    if (isProductApi) return (await network) || cached || new Response("{\"products\":[]}", { headers: { "Content-Type": "application/json" } });
+    if (isProductApi) {
+      return (
+        (await network) ||
+        cached ||
+        new Response(JSON.stringify({ error: "offline", products: [] }), {
+          status: 503,
+          headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+        })
+      );
+    }
     return cached || (await network) || Response.error();
   })());
 });
@@ -102,7 +111,16 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = new URL(event.notification.data?.url || "/m/home", self.location.origin).href;
+  const rawUrl = typeof event.notification.data?.url === "string" ? event.notification.data.url : "/m/home";
+  const parsedTarget = (() => {
+    try {
+      const candidate = new URL(rawUrl, self.location.origin);
+      return candidate.origin === self.location.origin ? candidate.href : `${self.location.origin}/m/home`;
+    } catch {
+      return `${self.location.origin}/m/home`;
+    }
+  })();
+  const targetUrl = parsedTarget;
   event.waitUntil((async () => {
     const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of clients) {

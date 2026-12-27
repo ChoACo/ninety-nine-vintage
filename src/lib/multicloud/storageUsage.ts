@@ -23,7 +23,7 @@ export interface StorageUsageSummary {
 
 const DEFAULT_CAPACITY_BYTES = Number(process.env.MULTICLOUD_DEFAULT_CAPACITY_BYTES ?? "107374182400");
 const SUPABASE_CAPACITY_BYTES = Number(process.env.MULTICLOUD_SUPABASE_CAPACITY_BYTES ?? "107374182400");
-const R2_CAPACITY_BYTES = Number(process.env.MULTICLOUD_R2_CAPACITY_BYTES ?? "0");
+const R2_CAPACITY_BYTES = Number(process.env.MULTICLOUD_R2_CAPACITY_BYTES ?? "10737418240");
 
 const CAPACITY_BY_PROVIDER: Record<string, number> = {
   supabase: SUPABASE_CAPACITY_BYTES,

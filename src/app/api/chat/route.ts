@@ -47,7 +47,7 @@ export async function GET(request: Request) {
   const [storeResult, conversationResult] = await Promise.all([
     auth.admin
       .from("stores")
-      .select("id, name, slug, operator_id")
+      .select("id, name, slug")
       .eq("is_active", true)
       .order("name", { ascending: true }),
     auth.user

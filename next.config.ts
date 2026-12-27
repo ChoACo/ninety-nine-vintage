@@ -38,7 +38,22 @@ if (
   allowedConnectOrigins.push(supabaseOrigin);
 }
 
-const r2PublicDomain = process.env.R2_PUBLIC_DOMAIN?.trim() || null;
+const r2PublicDomain = (() => {
+  const raw =
+    process.env.R2_PUBLIC_DOMAIN?.trim() ||
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.trim() ||
+    process.env.CLOUDFLARE_R2_PUBLIC_URL?.trim() ||
+    process.env.R2_PUBLIC_BASE_URL?.trim() ||
+    process.env.R2_PUBLIC_URL_DOMAIN?.trim() ||
+    "";
+  if (!raw) return null;
+  try {
+    const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    return new URL(withScheme).hostname || null;
+  } catch {
+    return raw.replace(/^https?:\/\//i, "").replace(/\/.*$/, "").trim() || null;
+  }
+})();
 
 const contentSecurityPolicy = [
   "default-src 'self'",

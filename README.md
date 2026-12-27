@@ -22,12 +22,12 @@ npm run verify:integrations -- --public-only
 ## 운영 구성
 
 - 공개 주소: `https://www.ninety-nine-vintage.store`
-- 런타임: Cloudflare Workers + OpenNext
+- 런타임: Next.js App Router on Vercel (`icn1`) + Cloudflare R2
 - 데이터베이스·인증·Realtime: Supabase
 - 활성 결제: 수동 계좌이체
 - 소셜 로그인: Kakao OIDC → Supabase 세션
 
-브라우저 공개값은 `NEXT_PUBLIC_*`, 서버 비밀값은 Cloudflare Worker secret으로 관리합니다. 실제 비밀값은 저장소에 커밋하지 않습니다. PortOne 소스는 향후 재검토용 비활성 어댑터이며 현재 결제 경로에서 실행되지 않습니다.
+브라우저 공개값은 `NEXT_PUBLIC_*`, 서버 비밀값은 Vercel Environment Variables로 관리합니다. 실제 비밀값은 저장소에 커밋하지 않습니다. PortOne 소스는 향후 재검토용 비활성 어댑터이며 현재 결제 경로에서 실행되지 않습니다.
 
 ## 로컬 테스트 계정
 

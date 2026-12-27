@@ -10,6 +10,23 @@ interface SubscriptionPayload {
   };
 }
 
+const ALLOWED_WEB_PUSH_HOST_PATTERNS = [
+  /^fcm\.googleapis\.com$/iu,
+  /^[a-z0-9-]+\.push\.services\.mozilla\.com$/iu,
+  /^[a-z0-9-]+\.notify\.windows\.com$/iu,
+  /^[a-z0-9.-]+\.push\.apple\.com$/iu,
+];
+
+function isTrustedWebPushEndpoint(endpoint: string): boolean {
+  try {
+    const url = new URL(endpoint);
+    if (url.protocol !== "https:" || url.port !== "") return false;
+    return ALLOWED_WEB_PUSH_HOST_PATTERNS.some((rx) => rx.test(url.hostname));
+  } catch {
+    return false;
+  }
+}
+
 function normalizeSubscription(body: SubscriptionPayload) {
   const clientMode =
     body.clientMode === "standalone" || body.clientMode === "browser"
@@ -21,7 +38,7 @@ function normalizeSubscription(body: SubscriptionPayload) {
     typeof body.keys?.auth === "string" ? body.keys.auth.trim() : "";
   if (
     !clientMode ||
-    !endpoint.startsWith("https://") ||
+    !isTrustedWebPushEndpoint(endpoint) ||
     endpoint.length > 4096 ||
     p256dh.length < 32 ||
     p256dh.length > 1024 ||
@@ -64,6 +81,18 @@ export async function POST(request: Request) {
     return commerceJson(
       { error: "invalid_subscription", message: "알림 구독 정보가 올바르지 않습니다." },
       400,
+    );
+  }
+
+  const { data: existingSub } = await auth.admin
+    .from("web_push_subscriptions")
+    .select("user_id")
+    .eq("endpoint", subscription.endpoint)
+    .maybeSingle();
+  if (existingSub && existingSub.user_id !== auth.userId) {
+    return commerceJson(
+      { error: "subscription_conflict", message: "이미 다른 계정에 연결된 푸시 구독입니다." },
+      409,
     );
   }
 

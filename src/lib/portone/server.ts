@@ -83,18 +83,23 @@ export function getPortOnePublicConfiguration(
 } {
   const storeId =
     process.env.PORTONE_STORE_ID?.trim() ||
+    process.env.NEXT_PUBLIC_PORTONE_STORE_ID?.trim() ||
     readRequiredEnvironment("VITE_PORTONE_STORE_ID");
-  const fallbackChannelKey = readRequiredEnvironment(
-    "VITE_PORTONE_CHANNEL_KEY",
-  );
+  const fallbackChannelKey =
+    process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY?.trim() ||
+    readRequiredEnvironment("VITE_PORTONE_CHANNEL_KEY");
   const cardChannelKey =
-    process.env.VITE_PORTONE_CARD_CHANNEL_KEY?.trim() || fallbackChannelKey;
+    process.env.NEXT_PUBLIC_PORTONE_CARD_CHANNEL_KEY?.trim() ||
+    process.env.VITE_PORTONE_CARD_CHANNEL_KEY?.trim() ||
+    fallbackChannelKey;
   const channelKey =
     payMethod === "EASY_PAY"
-      ? process.env.VITE_PORTONE_KAKAOPAY_CHANNEL_KEY?.trim() ||
+      ? process.env.NEXT_PUBLIC_PORTONE_KAKAOPAY_CHANNEL_KEY?.trim() ||
+        process.env.VITE_PORTONE_KAKAOPAY_CHANNEL_KEY?.trim() ||
         fallbackChannelKey
       : payMethod === "VIRTUAL_ACCOUNT"
-        ? process.env.VITE_PORTONE_VIRTUAL_ACCOUNT_CHANNEL_KEY?.trim() ||
+        ? process.env.NEXT_PUBLIC_PORTONE_VIRTUAL_ACCOUNT_CHANNEL_KEY?.trim() ||
+          process.env.VITE_PORTONE_VIRTUAL_ACCOUNT_CHANNEL_KEY?.trim() ||
           cardChannelKey
         : cardChannelKey;
 

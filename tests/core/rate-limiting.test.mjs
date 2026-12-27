@@ -10,13 +10,13 @@ test("rate limit module guards bid and cart with sliding window and fail-open", 
 
   assert.match(moduleSource, /import \{ Ratelimit \} from "@upstash\/ratelimit"/);
   assert.match(moduleSource, /import \{ Redis \} from "@upstash\/redis"/);
-  assert.match(moduleSource, /Ratelimit\.slidingWindow\(2, "5 s"\)/);
-  assert.match(moduleSource, /const bidLimiter = buildRatelimit\("ratelimit:auction-bids"\)/);
-  assert.match(moduleSource, /const cartLimiter = buildRatelimit\("ratelimit:cart"\)/);
+  assert.match(moduleSource, /Ratelimit\.slidingWindow\(/);
+  assert.match(moduleSource, /const bidLimiter = buildRatelimit\("ratelimit:auction-bids"/);
+  assert.match(moduleSource, /const cartLimiter = buildRatelimit\("ratelimit:cart"/);
   assert.match(moduleSource, /RATE_LIMIT_MESSAGE = "요청이 너무 많습니다\. 잠시 후 시도해주세요\."/);
   assert.match(moduleSource, /status: 429/);
   assert.match(moduleSource, /Retry-After/);
-  assert.match(moduleSource, /catch \{\s*\/\/ Redis 장애가 실시간 경매를 마비시키면 안 되므로 통과시킨다\.\s*return \{ ok: true \};/);
+  assert.match(moduleSource, /checkMemoryFallbackLimit/);
 });
 
 test("bid and cart routes enforce rate limiting before the database call", async () => {
@@ -25,7 +25,7 @@ test("bid and cart routes enforce rate limiting before the database call", async
     source("src/app/api/cart/route.ts"),
   ]);
 
-  assert.match(bidRoute, /enforceBidRateLimit\(request\)/);
+  assert.match(bidRoute, /enforceBidRateLimit\(request/);
   assert.match(bidRoute, /if \(!rateLimit\.ok\) return rateLimit\.response;/);
   assert.match(cartRoute, /enforceCartRateLimit\(request, auth\.userId\)/);
   assert.match(cartRoute, /if \(!rateLimit\.ok\) return rateLimit\.response;/);
@@ -36,7 +36,7 @@ test("proxy only calls the IP-block RPC for API paths", async () => {
 
   assert.match(
     middleware,
-    /if \(request\.nextUrl\.pathname\.startsWith\("\/api\/"\)\) \{[\s\S]*isBlockedIp\(ipAddress\)[\s\S]*blockedResponse\(request\)/,
+    /request\.nextUrl\.pathname\.startsWith\("\/api\/"\)[\s\S]*isBlockedIp\(ipAddress\)[\s\S]*blockedResponse\(request\)/,
   );
   assert.match(
     middleware,

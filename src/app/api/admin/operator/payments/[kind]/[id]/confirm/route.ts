@@ -1,4 +1,6 @@
 import { authenticateStaffRequest, commerceJson } from "@/lib/commerce/server";
+import { enqueueAndEmitOrderWebhook } from "@/lib/os-bridge/auth";
+import { createSupabaseServerClients } from "@/lib/supabase/server";
 import {
   canonicalizeManualTransferText,
   MANUAL_TRANSFER_DEPOSITOR_NAME_MAX_LENGTH,
@@ -134,6 +136,71 @@ export async function POST(
   if (error) return rpcFailure(error);
   if (!isConfirmationResult(data, kind, id)) {
     return commerceJson({ error: "payment_confirmation_unavailable", message: "입금 확인 결과를 검증하지 못했습니다." }, 503);
+  }
+  const conf = data as { idempotent_replay: boolean; status: string };
+  if (!conf.idempotent_replay && (conf.status === "confirmed" || conf.status === "paid")) {
+    try {
+      const { admin } = createSupabaseServerClients();
+      if (kind === "commerce") {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data: transfer } = await (admin.from("commerce_order_transfers") as any)
+          .select("order_id")
+          .eq("id", id)
+          .maybeSingle();
+        const orderId = String(transfer?.order_id ?? "");
+        if (orderId) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const { data: items } = await (admin.from("commerce_order_items") as any)
+            .select("product_id, unit_price, products(id, external_sku_id, external_sku_code, stores(slug))")
+            .eq("order_id", orderId);
+          for (const item of Array.isArray(items) ? items : []) {
+            const prod = item.products as Record<string, unknown> | null;
+            if (!prod) continue;
+            const storeObj = prod.stores as Record<string, unknown> | null;
+            const storeId = storeObj?.slug === "damine" ? "damine" : "ninety_nine";
+            await enqueueAndEmitOrderWebhook(
+              admin,
+              "ORDER_PAID",
+              `vintage:ORDER_PAID:${body.idempotencyKey}:${String(item.product_id)}`,
+              {
+                order_id: orderId,
+                product_id: String(item.product_id),
+                external_sku_id: prod.external_sku_id ?? null,
+                external_sku_code: prod.external_sku_code ?? null,
+                final_sold_price_krw: Number(item.unit_price ?? 0),
+                store_id: storeId,
+              },
+            );
+          }
+        }
+      } else if (kind === "auction") {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data: mto } = await (admin.from("manual_transfer_orders") as any)
+          .select("id, product_id, expected_amount, products(id, external_sku_id, external_sku_code, stores(slug))")
+          .eq("id", id)
+          .maybeSingle();
+        const prod = mto?.products as Record<string, unknown> | null;
+        if (mto && prod) {
+          const storeObj = prod.stores as Record<string, unknown> | null;
+          const storeId = storeObj?.slug === "damine" ? "damine" : "ninety_nine";
+          await enqueueAndEmitOrderWebhook(
+            admin,
+            "ORDER_PAID",
+            `vintage:ORDER_PAID:${body.idempotencyKey}:${String(mto.product_id)}`,
+            {
+              order_id: String(mto.id),
+              product_id: String(mto.product_id),
+              external_sku_id: prod.external_sku_id ?? null,
+              external_sku_code: prod.external_sku_code ?? null,
+              final_sold_price_krw: Number(mto.expected_amount ?? 0),
+              store_id: storeId,
+            },
+          );
+        }
+      }
+    } catch {
+      // Non-blocking best-effort outbox enqueue.
+    }
   }
   return commerceJson({ payment: data });
 }

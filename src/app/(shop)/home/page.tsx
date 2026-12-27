@@ -31,7 +31,8 @@ async function loadHomeData() {
   return {
     auctions: auctionResult.status === "fulfilled" ? auctionResult.value : [],
     fixed: fixedResult.status === "fulfilled" ? fixedResult.value : [],
-    catalogUnavailable: fixedResult.status === "rejected",
+    catalogUnavailable:
+      auctionResult.status === "rejected" || fixedResult.status === "rejected",
   };
 }
 
@@ -65,7 +66,7 @@ function DesktopHome({ auctions, featuredAuctions, fixed }: HomePresentationProp
         <div><p className="text-[10px] font-bold tracking-[0.14em] text-muted">보관·묶음 배송</p><p className="mt-1 text-sm font-bold">소형 14일 · 대형 7일</p></div>
       </section>
 
-      {LIVE_AUCTION_ENABLED && <ProductRail compact eyebrow="실시간 경매" title="오늘 밤의 경매" products={auctions} />}
+      {LIVE_AUCTION_ENABLED && <ProductRail compact eyebrow="실시간 경매" title="오늘 밤의 경매" products={auctions} href="/feed" />}
 
       <ProductRail compact eyebrow="즉시 구매" title="바로 구매 가능한 상품" products={fixed} href="/shop" />
 

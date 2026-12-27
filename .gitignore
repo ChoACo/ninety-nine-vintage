@@ -31,8 +31,12 @@ yarn-error.log*
 .env*
 !.env.example
 
-# vercel
+# vercel & agent/legacy artifacts
 .vercel
+.codex/
+.wrangler/
+.openai/
+.clineignore
 
 # typescript
 next-env.d.ts
@@ -40,6 +44,4 @@ next-env.d.ts
 /dist/
 /outputs/
 /work/
-
-.env*
 

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { hasTrustedRequestOrigin } from "@/lib/kakao/oidc";
 import { enforceBidRateLimit } from "@/lib/ratelimit/server";
 import { placeBid, AuctionServiceError } from "@/services/auction";
@@ -12,7 +13,8 @@ export async function POST(request: Request) {
   const token = authorization?.startsWith("Bearer ") ? authorization.slice(7).trim() : null;
   if (!token) return response({ error: "unauthorized" }, 401);
 
-  const rateLimit = await enforceBidRateLimit(request);
+  const tokenKey = crypto.createHash("sha256").update(token, "utf8").digest("hex").slice(0, 24);
+  const rateLimit = await enforceBidRateLimit(request, tokenKey);
   if (!rateLimit.ok) return rateLimit.response;
   const body = await request.json().catch(() => null) as Record<string, unknown> | null;
   const productId = body?.productId;

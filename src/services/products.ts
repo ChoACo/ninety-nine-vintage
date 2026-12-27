@@ -78,6 +78,10 @@ export interface PublishedProduct {
   inspectionNotes: string[];
   enhancedTitle: string | null;
   hashtags: string[];
+  aiCurationScore: number;
+  auctionRelistCount: number;
+  autonomousFloorPriceKrw: number | null;
+  externalSkuCode: string | null;
 }
 
 export interface SoldFeedProduct extends PublishedProduct {
@@ -125,6 +129,16 @@ export function mapPublishedProduct(row: ProductRow & { stores?: { name?: string
     inspectionNotes: row.inspection_notes,
     enhancedTitle: row.enhanced_title ?? null,
     hashtags: Array.isArray(row.hashtags) ? row.hashtags.filter((t): t is string => typeof t === "string") : [],
+    aiCurationScore: Number((row as Record<string, unknown>).ai_curation_score ?? 50),
+    auctionRelistCount: Number((row as Record<string, unknown>).auction_relist_count ?? 0),
+    autonomousFloorPriceKrw:
+      typeof (row as Record<string, unknown>).autonomous_floor_price_krw === "number"
+        ? Number((row as Record<string, unknown>).autonomous_floor_price_krw)
+        : null,
+    externalSkuCode:
+      typeof (row as Record<string, unknown>).external_sku_code === "string"
+        ? String((row as Record<string, unknown>).external_sku_code)
+        : null,
   };
 }
 
@@ -222,6 +236,10 @@ export async function fetchSoldFeedProducts(input: {
     updatedAt: row.sold_at,
     enhancedTitle: null,
     hashtags: [],
+    aiCurationScore: 50,
+    auctionRelistCount: 0,
+    autonomousFloorPriceKrw: null,
+    externalSkuCode: null,
   }));
 }
 

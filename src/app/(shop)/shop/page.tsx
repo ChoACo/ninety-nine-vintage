@@ -15,6 +15,7 @@ function toPayload(products: Awaited<ReturnType<typeof fetchPublishedProducts>>)
     category: product.category,
     brand: product.brand,
     brandSlug: product.brandSlug,
+    gender: product.gender,
     publishAt: product.publishAt,
     closesAt: product.closesAt,
     status: "active",
@@ -33,15 +34,22 @@ function toPayload(products: Awaited<ReturnType<typeof fetchPublishedProducts>>)
     storeSlug: product.storeSlug,
     enhancedTitle: product.enhancedTitle,
     hashtags: product.hashtags,
+    aiCurationScore: product.aiCurationScore,
   }));
 }
 
 export default async function ShopPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   const query = (await searchParams).q;
-  const initialProducts = toPayload(await fetchPublishedProducts({
-    limit: 100,
-    saleType: "fixed",
-    search: typeof query === "string" ? query : "",
-  }));
+  let initialProducts: ProductPayload[] | undefined;
+  try {
+    const fetched = toPayload(await fetchPublishedProducts({
+      limit: 100,
+      saleType: "fixed",
+      search: typeof query === "string" ? query : "",
+    }));
+    initialProducts = fetched.length < 100 ? fetched : undefined;
+  } catch {
+    initialProducts = undefined;
+  }
   return <div className="flex items-start gap-10"><AuctionFilterSidebar saleType="fixed" surface="desktop" /><Suspense fallback={<div className="min-w-0 flex-1" />}><AuctionFeedGrid className="min-w-0 flex-1" initialProducts={initialProducts} saleType="fixed" surface="desktop" title="상시 즉시 구매" /></Suspense></div>;
 }

@@ -1,6 +1,7 @@
 import "server-only";
 
-import { createSupabasePublicClient } from "@/lib/supabase/server";
+import { cache } from "react";
+import { createSupabasePublicClient, createSupabaseServerClients } from "@/lib/supabase/server";
 import { mapPublishedProduct, type PublishedProduct } from "@/services/products";
 
 export interface PublicStore {
@@ -10,12 +11,23 @@ export interface PublicStore {
   description: string;
 }
 
-export async function fetchActiveStores(): Promise<PublicStore[]> {
-  const verifier = createSupabasePublicClient();
-  const { data, error } = await verifier.from("stores").select("id, slug, name, description").eq("is_active", true).order("name");
+export const fetchActiveStores = cache(async (): Promise<PublicStore[]> => {
+  // Use service client strictly projected to public-safe columns (id, slug, name, description)
+  // so anon column-level ACL restrictions on description/is_active do not fail with 42501.
+  const { admin } = createSupabaseServerClients();
+  const { data, error } = await admin
+    .from("stores")
+    .select("id, slug, name, description")
+    .eq("is_active", true)
+    .order("name");
   if (error) throw new Error("숍 목록을 불러오지 못했습니다.");
-  return (data ?? []).map((store) => ({ id: store.id, slug: store.slug, name: store.name, description: store.description }));
-}
+  return (data ?? []).map((store) => ({
+    id: store.id,
+    slug: store.slug,
+    name: store.name,
+    description: store.description ?? "",
+  }));
+});
 
 export async function fetchStoreBySlug(slug: string): Promise<PublicStore | null> {
   const stores = await fetchActiveStores();

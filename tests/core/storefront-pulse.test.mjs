@@ -32,7 +32,7 @@ test('Breathing Storefront types, migration, contract, API routes, and UI exist 
   assert.match(contract, /CROSS_CHANNEL_SOLD/);
 
   const internalRoute = fs.readFileSync(internalRoutePath, 'utf8');
-  assert.match(internalRoute, /OS_PULSE_HMAC_SECRET/);
+  assert.match(internalRoute, /getOsBridgeSecret|OS_PULSE_HMAC_SECRET/);
   assert.match(internalRoute, /verifyPulseSignature/);
   assert.match(internalRoute, /onConflict:\s*"idempotency_key"/);
 

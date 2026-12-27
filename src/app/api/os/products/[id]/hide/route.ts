@@ -7,7 +7,10 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ) {
   const rawBody = await request.text();
-  const auth = verifyOsBridgeRequest(rawBody, request.headers);
+  const auth = verifyOsBridgeRequest(rawBody, request.headers, {
+    method: request.method,
+    url: request.url,
+  });
   if (!auth.ok) {
     return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
   }
@@ -24,16 +27,17 @@ export async function POST(
 
   const { admin } = createSupabaseServerClients();
   const isCrossChannelSold =
-    Boolean(body.sold_channel) || String(body.reason ?? "").toLowerCase().includes("sold");
+    Boolean(body.sold_channel?.trim()) || /\bsold\b/iu.test(String(body.reason ?? ""));
 
-  // Never hard-delete: transition to 'sold' (for /sold archive badge) or 'paused'
+  // Never hard-delete:products.status CHECK allows ('pending','active','closed').
+  // Cross-channel sales store cross_channel_sold_* metadata alongside status='closed'.
   const updatePayload = isCrossChannelSold
     ? {
-        status: "sold",
-        cross_channel_sold_channel: String(body.sold_channel || "타 채널"),
+        status: "closed",
+        cross_channel_sold_channel: String(body.sold_channel?.trim() || "타 채널"),
         cross_channel_sold_at: new Date().toISOString(),
       }
-    : { status: "paused" };
+    : { status: "closed" };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (admin.from("products") as any)

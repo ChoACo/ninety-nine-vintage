@@ -1,6 +1,5 @@
 "use client";
 
-import * as PortOne from "@portone/browser-sdk/v2";
 import { getSupabaseBrowserClient } from "@/src/lib/supabase/client";
 import type {
   PortOnePaymentStatus,
@@ -66,7 +65,9 @@ export class ProductPaymentError extends Error {
   }
 }
 
-const configuredWebhookUrl = process.env.VITE_PORTONE_WEBHOOK_URL?.trim();
+const configuredWebhookUrl =
+  process.env.NEXT_PUBLIC_PORTONE_WEBHOOK_URL?.trim() ||
+  process.env.VITE_PORTONE_WEBHOOK_URL?.trim();
 
 const publicApiErrorMessages: Record<string, string> = {
   forbidden: "안전한 결제 요청을 확인하지 못했습니다. 페이지를 새로고침해 주세요.",
@@ -353,6 +354,7 @@ async function openPreparedProductPayment(
   prepared: PreparedProductPayment,
   payMethod: ProductPaymentMethod,
 ): Promise<ProductPaymentResult> {
+  const PortOne = await import("@portone/browser-sdk/v2");
   let paymentResponse: Awaited<ReturnType<typeof PortOne.requestPayment>>;
   try {
     paymentResponse = await invokePortOneProductPayment(

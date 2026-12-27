@@ -62,6 +62,6 @@ test("payout accounts are encrypted before RPC submission and monthly fees accru
 
 test("same-day feeds and public store filters reshuffle by a per-page seed",async()=>{
   const [feed,filters,service]=await Promise.all([source("src/components/features/auction/AuctionFeedGrid.tsx"),source("src/components/features/auction/AuctionFilterSidebar.tsx"),source("src/services/products.ts")]);
-  assert.match(feed,/crypto\.randomUUID\(\)/); assert.match(feed,/Math\.imul\(hash/);
+  assert.match(feed,/feedSeed/); assert.match(feed,/Math\.imul\(hash/);
   assert.match(filters,/storeOptions/); assert.match(service,/storeName/); assert.match(service,/storeSlug/);
 });

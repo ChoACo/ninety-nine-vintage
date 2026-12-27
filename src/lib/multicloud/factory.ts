@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { SupabaseStorageAdapter } from "@/lib/multicloud/adapters";
 import type { StorageAdapter, UsageStats } from "@/lib/multicloud/contracts";
 import { CloudflareR2Adapter } from "@/lib/multicloud/r2";
+import { readR2BucketName, readR2PublicDomain } from "@/lib/os-bridge/r2Presign";
 
 const PRODUCT_IMAGE_BUCKET = "product-images";
 
@@ -42,11 +43,12 @@ export function getConfiguredStorageAdapters(admin: SupabaseClient): ReadonlyMap
   ) {
     adapters.push(new CloudflareR2Adapter(
       "r2",
-      process.env.R2_ACCOUNT_ID,
-      process.env.MULTICLOUD_R2_BUCKET ?? bucket,
-      process.env.R2_ACCESS_KEY_ID,
-      process.env.R2_SECRET_ACCESS_KEY,
-      process.env.R2_PUBLIC_DOMAIN,
+      process.env.R2_ACCOUNT_ID.trim(),
+      readR2BucketName() || bucket,
+      process.env.R2_ACCESS_KEY_ID.trim(),
+      process.env.R2_SECRET_ACCESS_KEY.trim(),
+      readR2PublicDomain() || undefined,
+      admin,
     ));
   }
 

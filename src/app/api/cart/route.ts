@@ -61,6 +61,18 @@ export async function GET(request: Request) {
     .lte("publish_at", new Date().toISOString());
   if (productError) return commerceJson({ error: "cart_unavailable" }, 503);
   const liveIds = (products ?? []).map((product) => product.id);
+  if (liveIds.length === 0) {
+    return commerceJson({
+      items: [],
+      paymentMode,
+      productIds: [],
+      staleProductIds: ids,
+      reservations: [],
+      serverTime: new Date().toISOString(),
+      shippingFee: 0,
+      shippingCharges: [],
+    });
+  }
   const quoteResult = await (auth.user as unknown as RpcClient).rpc(
     "quote_commerce_shipping_fee",
     { p_product_ids: liveIds },

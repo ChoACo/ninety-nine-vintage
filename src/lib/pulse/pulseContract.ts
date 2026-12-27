@@ -46,12 +46,33 @@ export function verifyPulseSignature(
   return crypto.timingSafeEqual(a, b);
 }
 
+const PII_PATTERNS = [
+  /\b01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}\b/gu,
+  /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gu,
+  /\b\d{3,6}-\d{2,6}-\d{4,8}\b/gu,
+];
+
 export function sanitizePulseTitle(raw: string): string {
   let cleaned = String(raw ?? '').trim();
   for (const phrase of FORBIDDEN_PHRASES) {
     cleaned = cleaned.split(phrase).join('');
   }
+  for (const piiRx of PII_PATTERNS) {
+    cleaned = cleaned.replace(piiRx, '[보호됨]');
+  }
   return cleaned.replace(/\s+/g, ' ').trim().slice(0, 160);
+}
+
+function sanitizeHttpsUrl(raw: unknown): string | null {
+  if (!raw) return null;
+  const text = String(raw).trim();
+  if (!text || text.length > 500) return null;
+  try {
+    const parsed = new URL(text);
+    return parsed.protocol === 'https:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 export function validateIncomingPulse(raw: unknown): IncomingPulsePayload | null {
@@ -72,7 +93,7 @@ export function validateIncomingPulse(raw: unknown): IncomingPulsePayload | null
     channel_label: channel,
     title,
     brand: obj.brand ? String(obj.brand).trim().slice(0, 80) : null,
-    thumbnail_url: obj.thumbnail_url ? String(obj.thumbnail_url).trim().slice(0, 500) : null,
+    thumbnail_url: sanitizeHttpsUrl(obj.thumbnail_url),
     price_krw: typeof obj.price_krw === 'number' && obj.price_krw >= 0 ? Math.round(obj.price_krw) : null,
     discount_pct:
       typeof obj.discount_pct === 'number' && obj.discount_pct >= 0 && obj.discount_pct <= 95

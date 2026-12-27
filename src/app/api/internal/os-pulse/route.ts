@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClients } from "@/lib/supabase/server";
+import { getOsBridgeSecret, verifyOsBridgeRequest } from "@/lib/os-bridge/auth";
 import {
   validateIncomingPulse,
   verifyPulseSignature,
 } from "@/lib/pulse/pulseContract";
 
 export async function POST(request: Request) {
-  const secret = process.env.OS_PULSE_HMAC_SECRET?.trim() ?? "";
+  const secret = getOsBridgeSecret();
   if (!secret) {
     return NextResponse.json(
       { ok: false, error: "pulse_secret_not_configured" },
@@ -16,7 +17,11 @@ export async function POST(request: Request) {
 
   const rawBody = await request.text();
   const signature = request.headers.get("x-nnos-signature");
-  if (!verifyPulseSignature(rawBody, signature, secret)) {
+  const bridgeCheck = verifyOsBridgeRequest(rawBody, request.headers, {
+    method: request.method,
+    url: request.url,
+  });
+  if (!bridgeCheck.ok && !verifyPulseSignature(rawBody, signature, secret)) {
     return NextResponse.json({ ok: false, error: "invalid_signature" }, { status: 401 });
   }
 

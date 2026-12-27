@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createSupabasePublicClient } from "@/lib/supabase/server";
+import { createSupabaseServerClients } from "@/lib/supabase/server";
 import type { OpenRouterUsage } from "@/lib/ai/aiModelRouter";
 import { PRIMARY_MODEL } from "@/lib/ai/aiModelRouter";
 import type { ProductEnhancementStatus } from "@/lib/ai/productEnhancement";
@@ -28,7 +28,8 @@ function rawClient(client: SupabaseClient) {
 
 export async function logTokenUsage(input: TokenUsageLogInput): Promise<boolean> {
   try {
-    await rawClient(createSupabasePublicClient()).from("ai_token_usage_logs").insert({
+    const { admin } = createSupabaseServerClients();
+    await rawClient(admin).from("ai_token_usage_logs").insert({
       provider: input.provider ?? "openrouter",
       model: input.model,
       attempted_models: [...input.attemptedModels],
@@ -61,7 +62,8 @@ export async function getMonthlyTokenUsage(): Promise<MonthlyTokenUsage> {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
 
   try {
-    const { data, error } = await rawClient(createSupabasePublicClient())
+    const { admin } = createSupabaseServerClients();
+    const { data, error } = await rawClient(admin)
       .from("ai_token_usage_logs")
       .select("prompt_tokens, completion_tokens, model, status")
       .gte("created_at", monthStart);

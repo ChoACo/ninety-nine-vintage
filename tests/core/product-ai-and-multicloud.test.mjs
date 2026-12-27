@@ -178,8 +178,7 @@ test("storage usage gauge exposes provider capacity and an active rollover targe
   assert.match(service, /totalUsedBytes/);
   assert.match(service, /rolloverThreshold/);
   assert.match(service, /activeProviderId/);
-  assert.match(route, /authenticateStaffRequest/);
-  assert.match(route, /roleCode !== "owner"/);
+  assert.match(route, /authenticateOwnerAccessRequest/);
   assert.match(route, /getStorageUsageSummary/);
   assert.match(gauge, /StorageUsageGauge/);
   assert.match(gauge, /Active:/);

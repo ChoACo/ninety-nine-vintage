@@ -65,6 +65,7 @@ export interface ProductPayload {
   soldPrice?: number;
   enhancedTitle?: string | null;
   hashtags?: string[];
+  aiCurationScore?: number;
 }
 
 interface CatalogFilters {
@@ -195,7 +196,8 @@ function EnabledAuctionFeedGrid({ basePath = "", className = "", initialProducts
   const [selectedBrand, setSelectedBrand] = useState(() => routeSearchParams.get("brand") ?? "all");
   const [selectedGender, setSelectedGender] = useState<CatalogGender>(() => (routeSearchParams.get("gender") as CatalogGender | null) ?? "all");
   const [selectedStoreId, setSelectedStoreId] = useState(() => routeSearchParams.get("store") ?? "all");
-  const [feedSeed] = useState(() => crypto.randomUUID());
+  // Deterministic initial seed ensures 100% SSR/CSR hydration parity.
+  const [feedSeed] = useState(() => `${saleType}:ssr-stable`);
   const [page, setPage] = useState(() => {
     const requested = Number(routeSearchParams.get("page"));
     return Number.isSafeInteger(requested) && requested > 0 ? requested : 1;
@@ -259,6 +261,13 @@ function EnabledAuctionFeedGrid({ basePath = "", className = "", initialProducts
   }, [saleType]);
 
   useEffect(() => {
+    if (
+      initialProducts !== undefined &&
+      !showSoldOnly &&
+      refreshNonce === 0
+    ) {
+      return;
+    }
     const controller = new AbortController();
     fetchCompleteProductCatalog({
       saleType,
@@ -283,7 +292,7 @@ function EnabledAuctionFeedGrid({ basePath = "", className = "", initialProducts
         }
       });
     return () => controller.abort();
-  }, [catalogRequestKey, saleType, showSoldOnly]);
+  }, [catalogRequestKey, initialProducts, refreshNonce, saleType, showSoldOnly]);
 
   useEffect(() => {
     if (!LIVE_AUCTION_ENABLED || saleType !== "auction" || showSoldOnly) return;
@@ -339,6 +348,10 @@ function EnabledAuctionFeedGrid({ basePath = "", className = "", initialProducts
     const leftDate = getKoreanFeedDateKey(left.publishAt);
     const rightDate = getKoreanFeedDateKey(right.publishAt);
     if (leftDate !== rightDate) return rightDate.localeCompare(leftDate);
+    // Q62: Subtle AI curation tier boost within the same day (preserves deterministic SSR parity)
+    const leftTier = Math.floor(Number((left as { aiCurationScore?: number }).aiCurationScore ?? 50) / 20);
+    const rightTier = Math.floor(Number((right as { aiCurationScore?: number }).aiCurationScore ?? 50) / 20);
+    if (leftTier !== rightTier) return rightTier - leftTier;
     const score = (value: string) => {
       let hash = 2166136261;
       for (const character of `${feedSeed}:${value}`) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);

@@ -17,8 +17,8 @@ test("the public domain has one canonical www origin", async () => {
   assert.match(layout, new RegExp(canonicalOrigin.replaceAll(".", "\\.")));
   assert.match(sitemap, new RegExp(canonicalOrigin.replaceAll(".", "\\.")));
   assert.match(robots, new RegExp(canonicalOrigin.replaceAll(".", "\\.")));
-  assert.match(readme, /런타임: Cloudflare Workers \+ OpenNext/);
-  assert.doesNotMatch(readme, /Runtime: Next\.js App Router on Vercel/);
+  assert.match(readme, /런타임: Next\.js App Router on Vercel/);
+  assert.doesNotMatch(readme, /Cloudflare Workers \+ OpenNext/);
   assert.match(middleware, /const APEX_HOST = "ninety-nine-vintage\.store"/);
   assert.match(
     middleware,

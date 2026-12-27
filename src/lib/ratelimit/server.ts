@@ -7,6 +7,30 @@ export const RATE_LIMIT_MESSAGE = "요청이 너무 많습니다. 잠시 후 시
 
 const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL?.trim();
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+const WINDOW_MS = 5_000;
+const MAX_REQUESTS_PER_WINDOW = 2;
+
+const fallbackMemoryBuckets = new Map<string, number[]>();
+
+function checkMemoryFallbackLimit(key: string, nowMs = Date.now()): boolean {
+  if (fallbackMemoryBuckets.size > 4_096) {
+    const cutoff = nowMs - WINDOW_MS;
+    for (const [k, stamps] of fallbackMemoryBuckets.entries()) {
+      if ((stamps[stamps.length - 1] ?? 0) <= cutoff) {
+        fallbackMemoryBuckets.delete(k);
+      }
+    }
+  }
+  const cutoff = nowMs - WINDOW_MS;
+  const recent = (fallbackMemoryBuckets.get(key) ?? []).filter((t) => t > cutoff);
+  if (recent.length >= MAX_REQUESTS_PER_WINDOW) {
+    fallbackMemoryBuckets.set(key, recent);
+    return false;
+  }
+  recent.push(nowMs);
+  fallbackMemoryBuckets.set(key, recent);
+  return true;
+}
 
 function buildRedis(): Redis | null {
   if (!REDIS_URL || !REDIS_TOKEN) return null;
@@ -19,7 +43,7 @@ function buildRatelimit(prefix: string): Ratelimit | null {
   return new Ratelimit({
     redis,
     prefix,
-    limiter: Ratelimit.slidingWindow(2, "5 s"),
+    limiter: Ratelimit.slidingWindow(MAX_REQUESTS_PER_WINDOW, "5 s"),
     analytics: true,
   });
 }
@@ -28,12 +52,20 @@ const bidLimiter = buildRatelimit("ratelimit:auction-bids");
 const cartLimiter = buildRatelimit("ratelimit:cart");
 
 export function getClientIp(request: Request): string | null {
-  const forwarded = request.headers.get("x-forwarded-for");
-  return forwarded?.split(",", 1)[0]?.trim() || null;
+  // Prefer edge-verified headers over client-spoofable x-forwarded-for
+  const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",", 1)[0]?.trim();
+  if (vercelIp) return vercelIp;
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",", 1)[0]?.trim();
+  return forwarded || null;
 }
 
 function identifier(userId: string | null | undefined, request: Request): string {
-  return userId ? `user:${userId}` : `ip:${getClientIp(request) ?? "unknown"}`;
+  const ip = getClientIp(request) ?? "unknown";
+  return userId ? `user:${userId}:ip:${ip}` : `ip:${ip}`;
 }
 
 export type RateLimitResult =
@@ -58,14 +90,16 @@ export async function enforceBidRateLimit(
   request: Request,
   userId?: string | null,
 ): Promise<RateLimitResult> {
-  if (!bidLimiter) return { ok: true };
+  const key = identifier(userId, request);
+  if (!bidLimiter) {
+    return checkMemoryFallbackLimit(`bid:${key}`) ? { ok: true } : { ok: false, response: limitedResponse() };
+  }
   try {
-    const result = await bidLimiter.limit(identifier(userId, request));
+    const result = await bidLimiter.limit(key);
     if (!result.success) return { ok: false, response: limitedResponse() };
     return { ok: true };
   } catch {
-    // Redis 장애가 실시간 경매를 마비시키면 안 되므로 통과시킨다.
-    return { ok: true };
+    return checkMemoryFallbackLimit(`bid:${key}`) ? { ok: true } : { ok: false, response: limitedResponse() };
   }
 }
 
@@ -73,12 +107,15 @@ export async function enforceCartRateLimit(
   request: Request,
   userId?: string | null,
 ): Promise<RateLimitResult> {
-  if (!cartLimiter) return { ok: true };
+  const key = identifier(userId, request);
+  if (!cartLimiter) {
+    return checkMemoryFallbackLimit(`cart:${key}`) ? { ok: true } : { ok: false, response: limitedResponse() };
+  }
   try {
-    const result = await cartLimiter.limit(identifier(userId, request));
+    const result = await cartLimiter.limit(key);
     if (!result.success) return { ok: false, response: limitedResponse() };
     return { ok: true };
   } catch {
-    return { ok: true };
+    return checkMemoryFallbackLimit(`cart:${key}`) ? { ok: true } : { ok: false, response: limitedResponse() };
   }
 }

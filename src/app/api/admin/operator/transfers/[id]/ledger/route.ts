@@ -1,9 +1,79 @@
 import { authenticateStaffRequest, commerceJson } from "@/lib/commerce/server";
+import { enqueueAndEmitOrderWebhook } from "@/lib/os-bridge/auth";
 import {
   canonicalizeManualTransferText,
   MANUAL_TRANSFER_DEPOSITOR_NAME_MAX_LENGTH,
   MANUAL_TRANSFER_MEMO_MAX_LENGTH,
 } from "@/lib/manualTransferReceipt";
+
+async function notifyOsBridgeForTransferItems(
+  admin: Parameters<typeof enqueueAndEmitOrderWebhook>[0],
+  eventType: "ORDER_PAID" | "ORDER_CANCELLED",
+  kind: "auction" | "commerce" | "shipping",
+  transferId: string,
+  ledgerKey: string,
+): Promise<void> {
+  if (kind === "shipping") return;
+  try {
+    if (kind === "commerce") {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: tr } = await (admin.from("commerce_order_transfers") as any)
+        .select("order_id")
+        .eq("id", transferId)
+        .maybeSingle();
+      const orderId = String(tr?.order_id ?? "");
+      if (!orderId) return;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: items } = await (admin.from("commerce_order_items") as any)
+        .select("product_id, unit_price, products(id, external_sku_id, external_sku_code, stores(slug))")
+        .eq("order_id", orderId);
+      for (const item of Array.isArray(items) ? items : []) {
+        const prod = item.products as Record<string, unknown> | null;
+        if (!prod) continue;
+        const storeObj = prod.stores as Record<string, unknown> | null;
+        const storeId = storeObj?.slug === "damine" ? "damine" : "ninety_nine";
+        await enqueueAndEmitOrderWebhook(
+          admin,
+          eventType,
+          `vintage:${eventType}:${ledgerKey}:${String(item.product_id)}`,
+          {
+            order_id: orderId,
+            product_id: String(item.product_id),
+            external_sku_id: prod.external_sku_id ?? null,
+            external_sku_code: prod.external_sku_code ?? null,
+            final_sold_price_krw: Number(item.unit_price ?? 0),
+            store_id: storeId,
+          },
+        );
+      }
+    } else if (kind === "auction") {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: mto } = await (admin.from("manual_transfer_orders") as any)
+        .select("id, product_id, expected_amount, products(id, external_sku_id, external_sku_code, stores(slug))")
+        .eq("id", transferId)
+        .maybeSingle();
+      const prod = mto?.products as Record<string, unknown> | null;
+      if (!mto || !prod) return;
+      const storeObj = prod.stores as Record<string, unknown> | null;
+      const storeId = storeObj?.slug === "damine" ? "damine" : "ninety_nine";
+      await enqueueAndEmitOrderWebhook(
+        admin,
+        eventType,
+        `vintage:${eventType}:${ledgerKey}:${String(mto.product_id)}`,
+        {
+          order_id: String(mto.id),
+          product_id: String(mto.product_id),
+          external_sku_id: prod.external_sku_id ?? null,
+          external_sku_code: prod.external_sku_code ?? null,
+          final_sold_price_krw: Number(mto.expected_amount ?? 0),
+          store_id: storeId,
+        },
+      );
+    }
+  } catch {
+    // Non-blocking best-effort outbox enqueue; never fail staff ledger confirmation response.
+  }
+}
 
 function asIdempotencyKey(value: unknown) {
   if (typeof value !== "string") return "";
@@ -191,6 +261,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         503,
       );
     }
+    if (!result.idempotent_replay && (result.remaining_amount === 0 || result.status === "confirmed")) {
+      await notifyOsBridgeForTransferItems(auth.admin, "ORDER_PAID", kind, id, String(result.ledger_id));
+    }
     return commerceJson({ result }, result.idempotent_replay ? 200 : 201);
   }
 
@@ -250,6 +323,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         { error: "manual_transfer_reversal_result_unknown", outcome: "unknown" },
         503,
       );
+    }
+    if (!result.idempotent_replay) {
+      await notifyOsBridgeForTransferItems(auth.admin, "ORDER_CANCELLED", kind, targetId, String(result.ledger_id));
     }
     return commerceJson({ result }, result.idempotent_replay ? 200 : 201);
   }

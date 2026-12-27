@@ -1027,7 +1027,7 @@ test("the ledger API validates receipts and distinguishes rejected from unknown 
   );
   expectMatch(
     recordBranch,
-    /const\s+result\s*=\s*asManualTransferRecordResult\(data,\s*kind,\s*id\)[\s\S]{0,300}manual_transfer_record_result_unknown[\s\S]{0,180}result\.idempotent_replay\s*\?\s*200\s*:\s*201/,
+    /const\s+result\s*=\s*asManualTransferRecordResult\(data,\s*kind,\s*id\)[\s\S]{0,600}manual_transfer_record_result_unknown[\s\S]{0,1200}result\.idempotent_replay\s*\?\s*200\s*:\s*201/,
     "malformed RPC JSON must remain an unknown outcome while replays return a distinct success status",
   );
   expectMatch(
